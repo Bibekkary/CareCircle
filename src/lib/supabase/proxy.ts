@@ -2,6 +2,19 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabasePublicEnv } from "@/lib/env";
 
+function copySessionCookies(from: NextResponse, to: NextResponse) {
+  from.cookies.getAll().forEach((cookie) => {
+    to.cookies.set(cookie);
+  });
+  for (const header of ["cache-control", "expires", "pragma"]) {
+    const value = from.headers.get(header);
+    if (value) {
+      to.headers.set(header, value);
+    }
+  }
+  return to;
+}
+
 export async function updateSession(request: NextRequest) {
   const env = getSupabasePublicEnv();
   let supabaseResponse = NextResponse.next({ request });
@@ -30,9 +43,17 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Verify the token instead of trusting the cookie. Do not run other logic
-  // between creating the client and this call.
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims);
+  const path = request.nextUrl.pathname;
+  const isProtected = path.startsWith("/app") || path.startsWith("/onboarding");
+
+  if (!signedIn && isProtected) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/sign-in";
+    url.search = "";
+    return copySessionCookies(supabaseResponse, NextResponse.redirect(url));
+  }
 
   return supabaseResponse;
 }
