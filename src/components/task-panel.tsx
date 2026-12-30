@@ -1,8 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
-import { createTaskAction, type TaskFormState } from "@/app/actions/tasks";
+import { useActionState, useEffect, useRef, useState } from "react";
+import {
+  createTaskAction,
+  deleteTaskAction,
+  updateTaskAction,
+  type TaskFormState,
+} from "@/app/actions/tasks";
 import { CompleteTaskButton } from "@/components/complete-task-button";
+import { UncompleteTaskButton } from "@/components/uncomplete-task-button";
 import {
   Button,
   Card,
@@ -14,6 +20,7 @@ import {
   TextInput,
 } from "@/components/ui";
 import { formatDueDate, formatRelativeTime } from "@/lib/format";
+import { isOverdue } from "@/lib/task-filters";
 
 export type MemberOption = {
   id: string;
@@ -26,6 +33,7 @@ export type TaskItem = {
   notes: string | null;
   due_date: string | null;
   completed_at: string | null;
+  assignee_id: string | null;
   assigneeName: string;
   completedByName: string | null;
 };
@@ -36,10 +44,12 @@ export function TaskPanel({
   circleId,
   members,
   tasks,
+  emptyMessage,
 }: {
   circleId: string;
   members: MemberOption[];
   tasks: TaskItem[];
+  emptyMessage: string;
 }) {
   const [state, action, pending] = useActionState(
     createTaskAction,
@@ -58,16 +68,16 @@ export function TaskPanel({
     return (
       <div className="space-y-4">
         <Card>
-          <h2 className="text-lg font-semibold">No tasks yet</h2>
+          <h2 className="text-lg font-semibold">Nothing in this list</h2>
           <p className="mt-2 text-base leading-7 text-slate-600">
-            Add the first shared task, such as a clinic visit or a pharmacy run.
+            {emptyMessage}
           </p>
           <Button
             type="button"
             className="mt-4"
             onClick={() => titleRef.current?.focus()}
           >
-            Add the first task
+            Add a task
           </Button>
         </Card>
         <TaskForm
@@ -88,44 +98,7 @@ export function TaskPanel({
       <ul className="space-y-3">
         {tasks.map((task) => (
           <li key={task.id}>
-            <Card>
-              <div className="flex items-start gap-3">
-                {task.completed_at ? (
-                  <span
-                    className="mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-xs font-semibold text-indigo-700"
-                    aria-hidden="true"
-                  >
-                    Done
-                  </span>
-                ) : (
-                  <CompleteTaskButton taskId={task.id} title={task.title} />
-                )}
-                <div className="min-w-0 flex-1">
-                  <h3
-                    className={`text-base font-semibold ${task.completed_at ? "text-slate-500 line-through" : "text-slate-900"}`}
-                  >
-                    {task.title}
-                  </h3>
-                  <p className="mt-1 text-sm text-slate-600">
-                    {task.assigneeName}
-                    {task.due_date
-                      ? ` · Due ${formatDueDate(task.due_date)}`
-                      : ""}
-                  </p>
-                  {task.notes ? (
-                    <p className="mt-2 text-sm leading-6 text-slate-600">
-                      {task.notes}
-                    </p>
-                  ) : null}
-                  {task.completed_at && task.completedByName ? (
-                    <p className="mt-2 text-sm text-indigo-800">
-                      Completed by {task.completedByName} ·{" "}
-                      {formatRelativeTime(task.completed_at)}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-            </Card>
+            <TaskCard circleId={circleId} members={members} task={task} />
           </li>
         ))}
       </ul>
@@ -139,6 +112,160 @@ export function TaskPanel({
         titleRef={titleRef}
       />
     </div>
+  );
+}
+
+function TaskCard({
+  circleId,
+  members,
+  task,
+}: {
+  circleId: string;
+  members: MemberOption[];
+  task: TaskItem;
+}) {
+  const [editing, setEditing] = useState(false);
+  const overdue = isOverdue(task.due_date, task.completed_at);
+
+  return (
+    <Card className={overdue ? "border-red-300" : ""}>
+      <div className="flex items-start gap-3">
+        {task.completed_at ? (
+          <UncompleteTaskButton taskId={task.id} title={task.title} />
+        ) : (
+          <CompleteTaskButton taskId={task.id} title={task.title} />
+        )}
+        <div className="min-w-0 flex-1">
+          <h3
+            className={`text-base font-semibold ${task.completed_at ? "text-slate-500 line-through" : "text-slate-900"}`}
+          >
+            {task.title}
+          </h3>
+          <p className="mt-1 text-sm text-slate-600">
+            {task.assigneeName}
+            {task.due_date ? ` · Due ${formatDueDate(task.due_date)}` : ""}
+          </p>
+          {overdue ? (
+            <p className="mt-1 text-sm font-medium text-red-700">Overdue</p>
+          ) : null}
+          {task.notes ? (
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              {task.notes}
+            </p>
+          ) : null}
+          {task.completed_at && task.completedByName ? (
+            <p className="mt-2 text-sm text-indigo-800">
+              Completed by {task.completedByName} ·{" "}
+              {formatRelativeTime(task.completed_at)}
+            </p>
+          ) : null}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setEditing((value) => !value)}
+            >
+              {editing ? "Close" : "Edit"}
+            </Button>
+            <form action={deleteTaskAction}>
+              <input type="hidden" name="taskId" value={task.id} />
+              <Button type="submit" variant="secondary">
+                Delete
+              </Button>
+            </form>
+          </div>
+          {editing ? (
+            <EditTaskForm
+              circleId={circleId}
+              members={members}
+              task={task}
+              onSaved={() => setEditing(false)}
+            />
+          ) : null}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function EditTaskForm({
+  circleId,
+  members,
+  task,
+  onSaved,
+}: {
+  circleId: string;
+  members: MemberOption[];
+  task: TaskItem;
+  onSaved: () => void;
+}) {
+  const [state, action, pending] = useActionState(
+    updateTaskAction,
+    initialState,
+  );
+
+  useEffect(() => {
+    if (state.ok) {
+      onSaved();
+    }
+  }, [state.ok, onSaved]);
+
+  return (
+    <form action={action} className="mt-4 space-y-3" noValidate>
+      <input type="hidden" name="circleId" value={circleId} />
+      <input type="hidden" name="taskId" value={task.id} />
+      <FormError message={state.error} />
+      <div>
+        <Label htmlFor={`edit-title-${task.id}`}>Title</Label>
+        <TextInput
+          id={`edit-title-${task.id}`}
+          name="title"
+          defaultValue={task.title}
+          required
+          maxLength={120}
+        />
+        <FieldError
+          id={`edit-title-error-${task.id}`}
+          message={state.fieldErrors?.title}
+        />
+      </div>
+      <div>
+        <Label htmlFor={`edit-notes-${task.id}`}>Notes (optional)</Label>
+        <TextArea
+          id={`edit-notes-${task.id}`}
+          name="notes"
+          defaultValue={task.notes ?? ""}
+          maxLength={500}
+        />
+      </div>
+      <div>
+        <Label htmlFor={`edit-assignee-${task.id}`}>Assignee</Label>
+        <Select
+          id={`edit-assignee-${task.id}`}
+          name="assigneeId"
+          defaultValue={task.assignee_id ?? ""}
+        >
+          <option value="">Unassigned</option>
+          {members.map((member) => (
+            <option key={member.id} value={member.id}>
+              {member.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div>
+        <Label htmlFor={`edit-due-${task.id}`}>Due date (optional)</Label>
+        <TextInput
+          id={`edit-due-${task.id}`}
+          name="dueDate"
+          type="date"
+          defaultValue={task.due_date ?? ""}
+        />
+      </div>
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending ? "Saving..." : "Save changes"}
+      </Button>
+    </form>
   );
 }
 

@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import {
   createContactAction,
+  deleteContactAction,
+  updateContactAction,
   type ContactFormState,
 } from "@/app/actions/contacts";
 import {
@@ -25,6 +27,10 @@ export type ContactItem = {
 
 const initialState: ContactFormState = {};
 const ROLE_SUGGESTIONS = ["Doctor", "Pharmacy", "Neighbour"];
+
+function telHref(phone: string) {
+  return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}
 
 export function ContactPanel({
   circleId,
@@ -67,18 +73,7 @@ export function ContactPanel({
         <ul className="space-y-3">
           {contacts.map((contact) => (
             <li key={contact.id}>
-              <Card>
-                <h3 className="text-base font-semibold">{contact.name}</h3>
-                <p className="mt-1 text-sm text-slate-600">{contact.role}</p>
-                {contact.phone ? (
-                  <p className="mt-2 text-sm text-slate-800">{contact.phone}</p>
-                ) : null}
-                {contact.notes ? (
-                  <p className="mt-2 text-sm leading-6 text-slate-600">
-                    {contact.notes}
-                  </p>
-                ) : null}
-              </Card>
+              <ContactCard circleId={circleId} contact={contact} />
             </li>
           ))}
         </ul>
@@ -146,5 +141,132 @@ export function ContactPanel({
         </form>
       </Card>
     </div>
+  );
+}
+
+function ContactCard({
+  circleId,
+  contact,
+}: {
+  circleId: string;
+  contact: ContactItem;
+}) {
+  const [editing, setEditing] = useState(false);
+
+  return (
+    <Card>
+      <h3 className="text-base font-semibold">{contact.name}</h3>
+      <p className="mt-1 text-sm text-slate-600">{contact.role}</p>
+      {contact.phone ? (
+        <p className="mt-2">
+          <a
+            href={telHref(contact.phone)}
+            className="inline-flex min-h-11 items-center text-base font-medium text-indigo-700 underline"
+          >
+            Call {contact.phone}
+          </a>
+        </p>
+      ) : null}
+      {contact.notes ? (
+        <p className="mt-2 text-sm leading-6 text-slate-600">{contact.notes}</p>
+      ) : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => setEditing((value) => !value)}
+        >
+          {editing ? "Close" : "Edit"}
+        </Button>
+        <form action={deleteContactAction}>
+          <input type="hidden" name="contactId" value={contact.id} />
+          <Button type="submit" variant="secondary">
+            Delete
+          </Button>
+        </form>
+      </div>
+      {editing ? (
+        <EditContactForm
+          circleId={circleId}
+          contact={contact}
+          onSaved={() => setEditing(false)}
+        />
+      ) : null}
+    </Card>
+  );
+}
+
+function EditContactForm({
+  circleId,
+  contact,
+  onSaved,
+}: {
+  circleId: string;
+  contact: ContactItem;
+  onSaved: () => void;
+}) {
+  const [state, action, pending] = useActionState(
+    updateContactAction,
+    initialState,
+  );
+
+  useEffect(() => {
+    if (state.ok) {
+      onSaved();
+    }
+  }, [state.ok, onSaved]);
+
+  return (
+    <form action={action} className="mt-4 space-y-3" noValidate>
+      <input type="hidden" name="circleId" value={circleId} />
+      <input type="hidden" name="contactId" value={contact.id} />
+      <FormError message={state.error} />
+      <div>
+        <Label htmlFor={`edit-contact-name-${contact.id}`}>Name</Label>
+        <TextInput
+          id={`edit-contact-name-${contact.id}`}
+          name="name"
+          defaultValue={contact.name}
+          required
+          maxLength={80}
+        />
+      </div>
+      <div>
+        <Label htmlFor={`edit-contact-role-${contact.id}`}>Role</Label>
+        <TextInput
+          id={`edit-contact-role-${contact.id}`}
+          name="role"
+          defaultValue={contact.role}
+          required
+          maxLength={80}
+        />
+      </div>
+      <div>
+        <Label htmlFor={`edit-contact-phone-${contact.id}`}>
+          Phone (optional)
+        </Label>
+        <TextInput
+          id={`edit-contact-phone-${contact.id}`}
+          name="phone"
+          type="tel"
+          defaultValue={contact.phone ?? ""}
+          maxLength={40}
+        />
+      </div>
+      <div>
+        <Label htmlFor={`edit-contact-notes-${contact.id}`}>
+          Notes (optional)
+        </Label>
+        <TextArea
+          id={`edit-contact-notes-${contact.id}`}
+          name="notes"
+          defaultValue={contact.notes ?? ""}
+          maxLength={500}
+        />
+      </div>
+      <Button type="submit" className="w-full" disabled={pending}>
+        {pending ? "Saving..." : "Save changes"}
+      </Button>
+    </form>
   );
 }

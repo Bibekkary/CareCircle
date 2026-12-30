@@ -12,6 +12,9 @@ When a parent needs more help, the work often falls on whoever happens to be fre
 - Start a care circle, or join one with a 6-character code
 - Share tasks with an assignee, an optional due date, and a record of who completed each task
 - Share contacts with a name, role, phone number, and notes
+- Edit or delete a task or contact, reopen a completed task, and filter tasks by open, mine, overdue, or done
+- Call a saved phone number from the contacts list
+- See circle members, leave a circle, and let the owner rename the circle or make a new join code
 
 ## Screenshots
 
@@ -124,4 +127,4 @@ If you later add a custom domain, add that domain to the same Supabase URL list.
 
 This first version stays small on purpose. It does not send notifications, store files, or sync a calendar. The join-code rate limit lives in server memory, so a production setup with more than one server should move that limit to a shared store.
 
-A useful next step is to let members edit or remove a task or contact after it has been added.
+A useful next step is optional email reminders. That would need a mail service, so it is left out of this version.

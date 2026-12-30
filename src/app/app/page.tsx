@@ -10,9 +10,10 @@ import { requireUser } from "@/lib/auth";
 import { getUserCircles, pickActiveCircle } from "@/lib/circles";
 import { sortTasks } from "@/lib/format";
 import { logServerError } from "@/lib/errors";
+import { filterTasks, parseTaskFilter } from "@/lib/task-filters";
 
 type AppPageProps = {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; filter?: string }>;
 };
 
 export default async function AppPage({ searchParams }: AppPageProps) {
@@ -35,6 +36,7 @@ export default async function AppPage({ searchParams }: AppPageProps) {
 
   const params = await searchParams;
   const tab = params.tab === "contacts" ? "contacts" : "tasks";
+  const filter = parseTaskFilter(params.filter);
 
   const [
     { data: memberRows, error: memberError },
@@ -84,19 +86,30 @@ export default async function AppPage({ searchParams }: AppPageProps) {
 
   const names = profileNames;
 
-  const tasks = sortTasks(taskRows ?? []).map((task) => ({
-    id: task.id,
-    title: task.title,
-    notes: task.notes,
-    due_date: task.due_date,
-    completed_at: task.completed_at,
-    assigneeName: task.assignee_id
-      ? (names.get(task.assignee_id) ?? "Member")
-      : "Unassigned",
-    completedByName: task.completed_by
-      ? (names.get(task.completed_by) ?? "Member")
-      : null,
-  }));
+  const sortedTasks = sortTasks(taskRows ?? []);
+  const visibleTasks = filterTasks(sortedTasks, filter, user.id).map(
+    (task) => ({
+      id: task.id,
+      title: task.title,
+      notes: task.notes,
+      due_date: task.due_date,
+      completed_at: task.completed_at,
+      assignee_id: task.assignee_id,
+      assigneeName: task.assignee_id
+        ? (names.get(task.assignee_id) ?? "Member")
+        : "Unassigned",
+      completedByName: task.completed_by
+        ? (names.get(task.completed_by) ?? "Member")
+        : null,
+    }),
+  );
+
+  const emptyMessages = {
+    open: "Add the first shared task, such as a clinic visit or a pharmacy run.",
+    mine: "Nothing is assigned to you right now.",
+    overdue: "No overdue tasks. That is a good sign.",
+    done: "No completed tasks yet.",
+  } as const;
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-lg flex-col px-4 py-6">
@@ -109,6 +122,12 @@ export default async function AppPage({ searchParams }: AppPageProps) {
         </div>
         <div className="flex items-center gap-2">
           <CircleSwitcher circles={circles} activeId={active.id} />
+          <Link
+            href="/app/settings"
+            className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-3 text-sm font-medium text-slate-800"
+          >
+            Settings
+          </Link>
           <form action={signOutAction}>
             <Button type="submit" variant="secondary">
               Sign out
@@ -142,9 +161,43 @@ export default async function AppPage({ searchParams }: AppPageProps) {
         </Link>
       </nav>
 
+      {tab === "tasks" ? (
+        <nav
+          className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
+          aria-label="Task filters"
+        >
+          {(
+            [
+              ["open", "Open"],
+              ["mine", "Mine"],
+              ["overdue", "Overdue"],
+              ["done", "Done"],
+            ] as const
+          ).map(([value, label]) => (
+            <Link
+              key={value}
+              href={`/app?tab=tasks&filter=${value}`}
+              className={`inline-flex min-h-11 items-center justify-center rounded-xl border text-sm font-medium ${
+                filter === value
+                  ? "border-indigo-600 bg-indigo-50 text-indigo-800"
+                  : "border-slate-300 bg-white text-slate-800"
+              }`}
+              aria-current={filter === value ? "page" : undefined}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+
       <main className="mt-4 pb-10">
         {tab === "tasks" ? (
-          <TaskPanel circleId={active.id} members={members} tasks={tasks} />
+          <TaskPanel
+            circleId={active.id}
+            members={members}
+            tasks={visibleTasks}
+            emptyMessage={emptyMessages[filter]}
+          />
         ) : (
           <ContactPanel circleId={active.id} contacts={contactRows ?? []} />
         )}

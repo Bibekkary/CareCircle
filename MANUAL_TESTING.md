@@ -17,3 +17,6 @@ Use this after CareCircle is deployed, or while it is running locally. You need 
 13. Refresh the other window and open **Contacts**. Confirm the same contact is listed.
 14. Sign out of one window. Sign back in with the same email and password. Confirm the circle, tasks, and contacts are still there.
 15. Optional: enter a made-up join code as a new user. Confirm you see a friendly error and are not told whether the code exists.
+16. Open **Settings**. Confirm you can see the member list and the join code.
+17. On **Contacts**, tap a phone number and confirm the phone's call screen opens.
+18. Mark a completed task as not done, then edit its title and save.

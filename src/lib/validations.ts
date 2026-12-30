@@ -96,3 +96,11 @@ export const contactInputSchema = z.object({
 });
 
 export const uuidSchema = z.string().uuid();
+
+export const taskUpdateSchema = taskInputSchema.extend({
+  taskId: uuidSchema,
+});
+
+export const contactUpdateSchema = contactInputSchema.extend({
+  contactId: uuidSchema,
+});
