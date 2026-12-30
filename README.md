@@ -16,15 +16,6 @@ When a parent needs more help, the work often falls on whoever happens to be fre
 - Call a saved phone number from the contacts list
 - See circle members, leave a circle, and let the owner rename the circle or make a new join code
 
-## Screenshots
-
-Add screenshots here after the first deploy:
-
-- Sign in
-- Create a circle and copy the join code
-- Tasks
-- Contacts
-
 ## Architecture
 
 ```
@@ -44,7 +35,7 @@ You need Node.js 20 or newer, and a free Supabase project. No credit card is req
 1. Clone this repository and install packages:
 
 ```bash
-git clone https://github.com/Bibekkary/CareCircle.git
+git clone https://github.com/ishaanryu/CareCircle.git
 cd CareCircle
 npm install
 ```
