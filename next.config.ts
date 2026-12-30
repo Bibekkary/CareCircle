@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   // would force extra Suspense boundaries around that work, so this app
   // keeps the simpler request-time rendering model.
   cacheComponents: false,
+  allowedDevOrigins: ["127.0.0.1"],
   turbopack: {
     rules: {
       "*.css": {
